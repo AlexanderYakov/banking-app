@@ -1,27 +1,31 @@
 package sorokin.java.course.operations.commands;
 
 import org.springframework.stereotype.Component;
+import sorokin.java.course.util.TransactionManager;
+import sorokin.java.course.operations.TransactionalCommand;
 import sorokin.java.course.account.AccountService;
 import sorokin.java.course.console.ConsoleInput;
 import sorokin.java.course.operations.ConsoleOperationType;
-import sorokin.java.course.operations.OperationCommand;
 
 @Component
-public class AccountTransferCommand implements OperationCommand {
+public class AccountTransferCommand extends TransactionalCommand {
 
     private final AccountService accountService;
     private final ConsoleInput consoleInput;
 
-    public AccountTransferCommand(AccountService accountService, ConsoleInput consoleInput) {
+    public AccountTransferCommand(TransactionManager txManager,
+                                  AccountService accountService,
+                                  ConsoleInput consoleInput) {
+        super(txManager);
         this.accountService = accountService;
         this.consoleInput = consoleInput;
     }
 
     @Override
-    public void execute() {
-        int fromAccountId = consoleInput.readPositiveInt("Enter source account id:", "source account id");
-        int toAccountId = consoleInput.readPositiveInt("Enter target account id:", "target account id");
-        if (fromAccountId == toAccountId) {
+    public void executeInTransaction() {
+        Long fromAccountId = consoleInput.readPositiveLong("Enter source account id:", "source account id");
+        Long toAccountId = consoleInput.readPositiveLong("Enter target account id:", "target account id");
+        if (fromAccountId.equals(toAccountId)) {
             throw new IllegalArgumentException("source and target account id must be different");
         }
         int amount = consoleInput.readPositiveInt("Enter amount:", "amount");
