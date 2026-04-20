@@ -1,47 +1,52 @@
 package sorokin.java.course.user;
 
+import org.hibernate.Session;
 import org.springframework.stereotype.Component;
+import sorokin.java.course.util.TransactionManager;
 import sorokin.java.course.account.AccountService;
-import sorokin.java.course.user.User;
 
-import java.util.*;
+import java.util.List;
 
 @Component
 public class UserService {
 
-    private int idCounter;
-    private final Map<Integer, User> userMap;
-    private final Set<String> takenLogins;
+    private final TransactionManager txManager;
     private final AccountService accountService;
 
-    public UserService(AccountService accountService) {
-        this.idCounter = 0;
-        this.userMap = new HashMap<>();
-        this.takenLogins = new HashSet<>();
+    public UserService(TransactionManager txManager, AccountService accountService) {
+        this.txManager = txManager;
         this.accountService = accountService;
     }
 
     public User createUser(String login) {
         String normalizedLogin = validateLogin(login);
-        if (takenLogins.contains(normalizedLogin)) {
-            throw new IllegalArgumentException("User already exists with login=%s".formatted(normalizedLogin));
+
+        Session session = txManager.getCurrentSession();
+
+        Long count = session.createQuery(
+                        "select count(u) from User u where u.login = :login", Long.class)
+                .setParameter("login", normalizedLogin)
+                .getSingleResult();
+
+        if (count > 0) {
+            throw new IllegalArgumentException("User already exists with login=%s"
+                    .formatted(normalizedLogin));
         }
 
-        idCounter++;
-        var user = new User(idCounter, normalizedLogin, new ArrayList<>());
+        var user = new User(normalizedLogin);
+        session.persist(user);
         var defaultAccount = accountService.createAccount(user);
-        user.getAccountList().add(defaultAccount);
+        user.addAccount(defaultAccount);
 
-        userMap.put(idCounter, user);
-        takenLogins.add(normalizedLogin);
         return user;
     }
 
-    public User findUserById(Integer id) {
+    public User findUserById(Long id) {
         if (id == null || id <= 0) {
             throw new IllegalArgumentException("user id must be > 0");
         }
-        var user = userMap.get(id);
+        Session session = txManager.getCurrentSession();
+        var user = session.find(User.class, id);
         if (user == null) {
             throw new IllegalArgumentException("No such user with id=%s".formatted(id));
         }
@@ -49,7 +54,12 @@ public class UserService {
     }
 
     public List<User> findAll() {
-        return userMap.values().stream().toList();
+        Session session = txManager.getCurrentSession();
+
+        return session.createQuery(
+                "SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.accountList ORDER BY u.id",
+                User.class
+        ).getResultList();
     }
 
     private String validateLogin(String login) {

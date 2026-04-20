@@ -1,21 +1,32 @@
 package sorokin.java.course.user;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import jakarta.persistence.*;
 import sorokin.java.course.account.Account;
 
+@Entity
+@Table(name = "users")
 public class User {
-    private final int id;
-    private final String login;
-    private List<Account> accountList;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    public User(int id, String login, List<Account> accountList) {
-        this.id = id;
-        this.login = login;
-        this.accountList = accountList;
+    @Column(nullable = false, unique = true)
+    private String login;
+
+    @OneToMany(mappedBy = "user", fetch = FetchType.EAGER)
+    private List<Account> accountList = new ArrayList<>();
+
+    protected User() {
     }
 
-    public int getId() {
+    public User(String login) {
+        this.login = login;
+    }
+
+    public Long getId() {
         return id;
     }
 
@@ -27,9 +38,18 @@ public class User {
         return accountList;
     }
 
-    public void setAccountList(List<Account> accountList) {
-        this.accountList = accountList;
+    public void addAccount(Account account) {
+        accountList.add(account);
+        account.setUser(this);
     }
+
+    public void removeAccount(Account account) {
+        accountList.remove(account);
+        account.setUser(null);
+    }
+//    public void setAccountList(List<Account> accountList) {
+//        this.accountList = accountList;
+//    }
 
     @Override
     public String toString() {
